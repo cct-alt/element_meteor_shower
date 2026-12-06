@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>元素流星雨（雙向極速版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* iPad 觸控與全螢幕防捲動設定 */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #050816;
+      color: #f8fafc;
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: manipulation;
+    }
+
+    /* 霓虹發光特效 */
+    .neon-text-cyan {
+      text-shadow: 0 0 10px rgba(34, 211, 238, 0.8), 0 0 24px rgba(34, 211, 238, 0.4);
+    }
+    .neon-text-amber {
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.9), 0 0 20px rgba(245, 158, 11, 0.5);
+    }
+    .neon-text-violet {
+      text-shadow: 0 0 12px rgba(167, 139, 250, 0.9), 0 0 28px rgba(139, 92, 246, 0.6);
+    }
+    .neon-border-cyan {
+      box-shadow: 0 0 15px rgba(34, 211, 238, 0.3), inset 0 0 12px rgba(34, 211, 238, 0.15);
+    }
+    .neon-btn {
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+      box-shadow: 0 4px 20px rgba(6, 182, 212, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .neon-btn:active {
+      transform: scale(0.96);
+      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.35);
+    }
+
+    /* 遊戲底部 3x2 觸控答題按鈕 */
+    .answer-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 4px 0 rgba(14, 116, 144, 0.7), 0 6px 16px rgba(0, 0, 0, 0.4);
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+      touch-action: manipulation;
+    }
+    .answer-btn:active {
+      transform: translateY(3px) scale(0.97);
+      box-shadow: 0 1px 0 rgba(14, 116, 144, 0.7);
+      border-color: #22d3ee;
+      background: linear-gradient(180deg, rgba(8, 145, 178, 0.45) 0%, rgba(15, 23, 42, 0.98) 100%);
+    }
+    .answer-btn.correct-flash {
+      border-color: #4ade80 !important;
+      background: linear-gradient(180deg, rgba(22, 163, 74, 0.6) 0%, rgba(20, 83, 45, 0.9) 100%) !important;
+    }
+    .answer-btn.wrong-flash {
+      border-color: #f87171 !important;
+      background: linear-gradient(180deg, rgba(220, 38, 38, 0.6) 0%, rgba(127, 29, 29, 0.9) 100%) !important;
+    }
+
+    /* 畫面震動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 4px); }
+      40% { transform: translate(8px, -4px); }
+      60% { transform: translate(-6px, -3px); }
+      80% { transform: translate(6px, 3px); }
+    }
+    .shake-screen {
+      animation: shake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* Fever 脈衝動畫 */
+    @keyframes feverPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(251, 191, 36, 0.7); }
+      50% { transform: scale(1.06); box-shadow: 0 0 24px rgba(245, 158, 11, 0.95); }
+    }
+    .fever-badge {
+      animation: feverPulse 0.8s infinite ease-in-out;
+    }
+
+    /* SPEED UP 升級彈出動畫 */
+    @keyframes speedUpPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+      18% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+      32% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -62%) scale(1.08); }
+    }
+    .speedup-anim {
+      animation: speedUpPop 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 自訂捲軸 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* 背景星空畫布 */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="relative overflow-hidden">
+
+  <!-- 全域星空背景 -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Toast 訊息提示 (取代 alert) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-md"></div>
+
+  <!-- =========================================================
+       1. 開始畫面 (START SCREEN)
+       ========================================================= -->
+  <section id="start-screen" class="relative z-10 w-full h-full flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto custom-scroll">
+    <!-- 頂部工具列 -->
+    <div class="w-full max-w-2xl flex items-center justify-between">
+      <div id="connection-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-700 text-xs sm:text-sm text-slate-300">
+        <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <span id="conn-text">本機排行榜模式</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-start-sound" class="w-9 h-9 rounded-xl bg-slate-800/85 hover:bg-slate-700 border border-slate-600/80 flex items-center justify-center text-base active:scale-95 transition" title="音效開關">
+          🔊
+        </button>
+        <button id="btn-teacher-settings" class="px-3.5 py-2 rounded-xl bg-slate-800/85 hover:bg-slate-700 border border-slate-600/80 text-xs sm:text-sm font-medium text-slate-200 flex items-center gap-1.5 active:scale-95 transition">
+          <span>⚙️</span> 老師專區
+        </button>
+      </div>
+    </div>
+
+    <!-- 中央主卡片 -->
+    <div class="w-full max-w-lg my-auto py-3">
+      <div class="text-center mb-5 sm:mb-6">
+        <div class="inline-block px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs sm:text-sm font-semibold tracking-wider mb-2">
+          ⚡ 雙向極速版 ｜ 20 種元素特訓 ⚡
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black tracking-wide text-white neon-text-cyan">
+          元素流星雨
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base mt-1.5 tracking-widest">
+          中文名稱 ↔ 化學符號 雙向反應戰
+        </p>
+      </div>
+
+      <!-- 班別與學號登入卡片 -->
+      <div class="bg-slate-900/80 backdrop-blur-md border border-cyan-500/30 rounded-3xl p-5 sm:p-6 neon-border-cyan space-y-5">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label for="input-class" class="block text-xs sm:text-sm text-cyan-300 font-semibold mb-1.5">班別</label>
+            <select id="input-class"
+              class="w-full px-4 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-xl font-bold text-center tracking-wider cursor-pointer">
+              <option value="3A">3A</option>
+              <option value="3B">3B</option>
+              <option value="3C">3C</option>
+              <option value="3D">3D</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-no" class="block text-xs sm:text-sm text-cyan-300 font-semibold mb-1.5">學號</label>
+            <select id="input-no"
+              class="w-full px-4 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-xl font-bold text-center tracking-wider cursor-pointer">
+              <!-- 由 JS 動態填入 01 至 40 -->
+            </select>
+          </div>
+        </div>
+
+        <!-- 玩法重點提示 -->
+        <div class="p-3.5 rounded-2xl bg-slate-950/65 border border-slate-800 text-xs sm:text-sm text-slate-300 space-y-1">
+          <div class="flex items-center gap-2"><span class="text-cyan-400">🎯</span> 隨機掉落「中文名稱」或「化學符號」流星，點擊對應按鈕擊落！</div>
+          <div class="flex items-center gap-2"><span class="text-violet-400">🚀</span> 10 段極速升級（Lv.1 啟航 → Lv.10 超新星），等級越高得分越高！</div>
+        </div>
+
+        <!-- 開始與排行榜按鈕 -->
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button id="btn-start-game" class="flex-1 neon-btn py-4 rounded-2xl text-white text-xl font-black tracking-wider flex items-center justify-center gap-2">
+            <span>🚀</span> 開始挑戰
+          </button>
+          <button id="btn-open-leaderboard" class="sm:w-40 py-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-400/50 text-amber-300 text-lg font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <span>🏆</span> 排行榜
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部小提示 -->
+    <div class="text-center text-xs text-slate-400 pb-1">
+      連續答對 5 題啟動 🔥 狂熱模式（得分加倍）｜ 守護底部星球防禦盾
+    </div>
+  </section>
+
+  <!-- =========================================================
+       2. 遊戲主畫面 (GAMEPLAY SCREEN)
+       ========================================================= -->
+  <section id="game-screen" class="hidden relative z-10 w-full h-full flex flex-col">
+    <!-- 頂部 HUD -->
+    <header class="w-full px-3 sm:px-5 py-2 bg-slate-950/90 border-b border-cyan-500/30 flex items-center justify-between gap-2 shrink-0 z-20">
+      <!-- 學生編號、分數、速度等級與進度條 -->
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <!-- 學生編號 -->
+        <div class="hidden sm:block bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-1 shrink-0">
+          <div class="text-[10px] text-slate-400 leading-tight font-semibold">挑戰者</div>
+          <div id="hud-player-id" class="text-base font-black text-cyan-300 leading-tight font-mono">3A-01</div>
+        </div>
+
+        <!-- 分數 -->
+        <div class="bg-slate-900/90 border border-cyan-500/40 rounded-xl px-2.5 sm:px-3 py-1 shrink-0">
+          <div class="text-[10px] text-cyan-300 leading-tight font-semibold">分數</div>
+          <div id="hud-score" class="text-lg sm:text-2xl font-black text-white leading-tight font-mono">0</div>
+        </div>
+
+        <!-- 速度等級 + 下一級進度條 -->
+        <div class="bg-slate-900/90 border border-violet-500/45 rounded-xl px-2.5 sm:px-3 py-1 min-w-[110px] sm:min-w-[148px]">
+          <div class="flex items-center justify-between gap-1.5">
+            <span id="hud-level" class="text-xs sm:text-sm font-black text-violet-300 truncate">Lv.1 啟航</span>
+            <span id="hud-mult" class="text-[10px] font-bold text-cyan-300 font-mono">x1.0</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+            <div id="hud-level-bar" class="h-full bg-gradient-to-r from-cyan-400 to-violet-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 連擊 / Fever -->
+        <div id="hud-combo-wrap" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/70 shrink-0">
+          <span id="hud-combo-text" class="text-xs sm:text-sm font-black text-amber-300 neon-text-amber">連擊 x2</span>
+        </div>
+      </div>
+
+      <!-- 生命值 (愛心) + 控制鍵 -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div id="hud-hearts" class="flex items-center gap-0.5 sm:gap-1 text-lg sm:text-2xl">
+          <span>❤️</span><span>❤️</span><span>❤️</span>
+        </div>
+        <button id="btn-sound-toggle" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800/90 border border-slate-600 flex items-center justify-center text-base sm:text-lg active:scale-95">
+          🔊
+        </button>
+        <button id="btn-pause" class="px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl bg-slate-800/90 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 active:scale-95">
+          ⏸ 暫停
+        </button>
+      </div>
+    </header>
+
+    <!-- 錯誤糾正橫幅 (僅顯示 中文 ↔ 符號) -->
+    <div id="correction-banner" class="hidden absolute top-16 sm:top-20 left-1/2 -translate-x-1/2 z-30 w-11/12 max-w-md px-4 py-2.5 rounded-2xl bg-red-950/95 border-2 border-red-400 text-center shadow-2xl">
+      <div id="correction-text" class="text-base sm:text-lg font-black text-amber-200"></div>
+    </div>
+
+    <!-- 遊戲畫布區 -->
+    <div id="canvas-container" class="relative flex-1 w-full overflow-hidden">
+      <canvas id="game-canvas" class="block w-full h-full"></canvas>
+
+      <!-- 升級酷炫彈出提示 (SPEED UP! Lv.X) -->
+      <div id="speedup-popup" class="hidden pointer-events-none absolute top-1/2 left-1/2 z-30 text-center whitespace-nowrap">
+        <div id="speedup-title" class="text-3xl sm:text-5xl font-black italic tracking-wider text-amber-300 neon-text-amber">
+          SPEED UP! Lv.2
+        </div>
+        <div id="speedup-sub" class="text-lg sm:text-2xl font-black text-cyan-300 neon-text-cyan mt-1">
+          巡航
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部 iPad 觸控答題區 (3x2 大按鈕) -->
+    <div id="control-deck" class="w-full bg-slate-950/95 border-t border-cyan-500/40 px-3 sm:px-6 py-3 sm:py-4 shrink-0 z-20">
+      <div id="answer-grid" class="max-w-3xl mx-auto grid grid-cols-3 gap-2.5 sm:gap-3.5">
+        <!-- 由 JS 動態生成 6 顆按鈕 -->
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       3. 結束與複習畫面 (GAME OVER & REVIEW SCREEN)
+       ========================================================= -->
+  <section id="gameover-screen" class="hidden relative z-10 w-full h-full flex flex-col items-center p-4 sm:p-6 overflow-y-auto custom-scroll">
+    <div class="w-full max-w-3xl space-y-5 my-auto py-2">
+      <!-- 標題與總成績 -->
+      <div class="bg-slate-900/90 backdrop-blur-md border border-cyan-500/40 rounded-3xl p-5 sm:p-6 neon-border-cyan text-center">
+        <h2 class="text-3xl sm:text-4xl font-black text-white neon-text-cyan mb-1">任務結束！</h2>
+        <p id="go-student-info" class="text-base font-bold text-cyan-300 mb-4"></p>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div class="bg-slate-950/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs text-slate-400">最終分數</div>
+            <div id="go-score" class="text-2xl sm:text-3xl font-black text-amber-300 font-mono">0</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs text-slate-400">最高連擊</div>
+            <div id="go-max-combo" class="text-2xl sm:text-3xl font-black text-cyan-300 font-mono">0</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs text-slate-400">最高速度等級</div>
+            <div id="go-max-level" class="text-lg sm:text-xl font-black text-violet-300 pt-1">Lv.1 啟航</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs text-slate-400">準確率</div>
+            <div id="go-accuracy" class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">0%</div>
+          </div>
+        </div>
+
+        <div id="upload-status" class="text-xs text-slate-400 mb-4">正在儲存成績...</div>
+
+        <!-- 操作按鈕 -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="btn-play-again" class="flex-1 max-w-xs mx-auto sm:mx-0 neon-btn py-3.5 px-6 rounded-2xl text-white text-lg font-black">
+            🔄 再玩一次
+          </button>
+          <button id="btn-back-home" class="flex-1 max-w-xs mx-auto sm:mx-0 py-3.5 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-lg font-bold active:scale-95 transition">
+            🔄 更換學號
+          </button>
+        </div>
+      </div>
+
+      <!-- 需複習元素 (錯題本 - 僅顯示中文與符號) -->
+      <div class="bg-slate-900/90 backdrop-blur-md border border-amber-500/35 rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-bold text-amber-300 flex items-center gap-2">
+            <span>📖</span> 需複習元素
+          </h3>
+          <span id="wrong-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-200 font-semibold"></span>
+        </div>
+        <div id="review-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <!-- 動態產生錯題卡片 -->
+        </div>
+      </div>
+
+      <!-- Top 10 排行榜 -->
+      <div class="bg-slate-900/90 backdrop-blur-md border border-cyan-500/35 rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-bold text-cyan-300 flex items-center gap-2">
+            <span>🏆</span> 即時排行榜 (前 10 名)
+          </h3>
+          <span id="go-lb-source" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="go-leaderboard-list" class="space-y-2">
+          <!-- 動態產生排行榜 -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       4. 彈出視窗 (MODALS: 暫停、排行榜、老師密碼鎖、老師專區)
+       ========================================================= -->
+  <!-- 暫停視窗 -->
+  <div id="pause-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-cyan-500/40 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+      <h3 class="text-2xl font-black text-white neon-text-cyan">遊戲暫停</h3>
+      <p class="text-xs text-slate-400">休息一下，準備好再繼續守護星球！</p>
+      <div class="space-y-2.5 pt-1">
+        <button id="btn-resume" class="w-full neon-btn py-3.5 rounded-2xl text-white text-lg font-black">
+          ▶ 繼續遊戲
+        </button>
+        <button id="btn-quit-game" class="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-base font-bold active:scale-95 transition">
+          🏠 返回主畫面
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 排行榜彈出視窗 -->
+  <div id="leaderboard-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[88dvh] flex flex-col bg-slate-900 border border-amber-400/45 rounded-3xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3 shrink-0">
+        <div>
+          <h3 class="text-xl font-black text-amber-300 flex items-center gap-2">
+            <span>🏆</span> 英雄排行榜 (前 10 名)
+          </h3>
+          <div id="modal-lb-source" class="text-xs text-slate-400 mt-0.5"></div>
+        </div>
+        <button id="btn-close-lb" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold active:scale-95">✕</button>
+      </div>
+      <div id="modal-leaderboard-list" class="space-y-2 overflow-y-auto custom-scroll pr-1 flex-1">
+        <!-- 動態產生排行榜 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 老師密碼驗證視窗 (密碼：8888) -->
+  <div id="teacher-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="teacher-pin-card" class="w-full max-w-xs bg-slate-900 border border-cyan-500/45 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-cyan-300 flex items-center gap-1.5">
+          <span>🔒</span> 老師專區驗證
+        </h3>
+        <button id="btn-close-pin" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold active:scale-95">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">請輸入 4 位數老師密碼</p>
+
+      <!-- 4 格密碼圓點顯示 -->
+      <div id="pin-dots" class="flex items-center justify-center gap-3 py-1">
+        <span class="w-4 h-4 rounded-full border-2 border-cyan-400/60 bg-slate-950 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-cyan-400/60 bg-slate-950 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-cyan-400/60 bg-slate-950 transition-all"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-cyan-400/60 bg-slate-950 transition-all"></span>
+      </div>
+      <div id="pin-error-msg" class="h-4 text-xs font-bold text-red-400"></div>
+
+      <!-- iPad 大按鈕數字鍵盤 -->
+      <div id="pin-keypad" class="grid grid-cols-3 gap-2.5 pt-1">
+        <button type="button" data-pin="1" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">1</button>
+        <button type="button" data-pin="2" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">2</button>
+        <button type="button" data-pin="3" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">3</button>
+        <button type="button" data-pin="4" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">4</button>
+        <button type="button" data-pin="5" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">5</button>
+        <button type="button" data-pin="6" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">6</button>
+        <button type="button" data-pin="7" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">7</button>
+        <button type="button" data-pin="8" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">8</button>
+        <button type="button" data-pin="9" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">9</button>
+        <button type="button" data-pin="clear" class="py-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 text-sm font-bold text-slate-300 active:scale-95">清除</button>
+        <button type="button" data-pin="0" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-black text-white active:scale-95">0</button>
+        <button type="button" data-pin="back" class="py-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 text-lg font-bold text-slate-300 active:scale-95">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 老師專區視窗 -->
+  <div id="teacher-modal" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scroll bg-slate-900 border border-cyan-500/40 rounded-3xl p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-cyan-300 flex items-center gap-2">
+          <span>⚙️</span> 老師專區與成績管理
+        </h3>
+        <button id="btn-close-teacher" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-700 text-xs sm:text-sm text-slate-300 space-y-1">
+        <div>目前狀態：<span id="teacher-conn-status" class="font-bold text-amber-300">本機排行榜模式</span></div>
+        <div class="text-xs text-slate-400">已內建預設 Google Apps Script 網址，關閉此視窗後將自動重新上鎖。</div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-cyan-300 mb-1.5">Google Apps Script 網址</label>
+        <input id="input-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white text-sm" />
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-save-gas" class="flex-1 neon-btn py-2.5 px-3 rounded-xl text-white font-bold text-sm">💾 儲存網址</button>
+        <button id="btn-test-gas" class="px-4 py-2.5 rounded-xl bg-violet-600/80 hover:bg-violet-600 border border-violet-400/50 text-white font-bold text-sm active:scale-95">🔌 測試連線</button>
+        <button id="btn-reset-gas" class="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-bold text-sm active:scale-95">恢復預設網址</button>
+      </div>
+
+      <hr class="border-slate-800" />
+
+      <div class="space-y-2.5">
+        <div class="text-xs font-semibold text-slate-300">成績與排行榜管理</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="btn-export-csv" class="py-2.5 px-4 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 border border-emerald-400/50 text-white font-bold text-sm active:scale-95">
+            📥 匯出本機成績 (CSV)
+          </button>
+          <button id="btn-refresh-lb" class="py-2.5 px-4 rounded-xl bg-cyan-700/80 hover:bg-cyan-700 border border-cyan-400/50 text-white font-bold text-sm active:scale-95">
+            🔄 重新整理排行榜
+          </button>
+        </div>
+        <button id="btn-clear-local" class="w-full py-2.5 px-4 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 font-bold text-sm active:scale-95">
+          🗑️ 清除本機暫存紀錄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT 遊戲核心與資料邏輯
+       ========================================================= -->
+  <script>
+    /**
+     * ============================================================
+     * 老師部署設定：
+     * 已內建 Google Apps Script 雲端排行榜網址與老師專區密碼
+     * ============================================================
+     */
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyrP5xFGrWwwBHH5nB1GIMX8VBCjnPyLCPTVgmusfqrjkY8UUjvBjhgUjaixrIz0LNu/exec";
+    const TEACHER_PIN = "8888";
+
+    /**
+     * 20 個指定化學元素資料庫（僅含中文名稱與化學符號）
+     */
+    const ELEMENTS = [
+      { id: 1,  cn: "氫", sym: "H"  },
+      { id: 2,  cn: "氦", sym: "He" },
+      { id: 3,  cn: "碳", sym: "C"  },
+      { id: 4,  cn: "氮", sym: "N"  },
+      { id: 5,  cn: "氧", sym: "O"  },
+      { id: 6,  cn: "鈉", sym: "Na" },
+      { id: 7,  cn: "鎂", sym: "Mg" },
+      { id: 8,  cn: "鋁", sym: "Al" },
+      { id: 9,  cn: "硫", sym: "S"  },
+      { id: 10, cn: "氯", sym: "Cl" },
+      { id: 11, cn: "鉀", sym: "K"  },
+      { id: 12, cn: "鈣", sym: "Ca" },
+      { id: 13, cn: "鐵", sym: "Fe" },
+      { id: 14, cn: "銅", sym: "Cu" },
+      { id: 15, cn: "鋅", sym: "Zn" },
+      { id: 16, cn: "鉛", sym: "Pb" },
+      { id: 17, cn: "銀", sym: "Ag" },
+      { id: 18, cn: "錫", sym: "Sn" },
+      { id: 19, cn: "金", sym: "Au" },
+      { id: 20, cn: "汞", sym: "Hg" }
+    ];
+
+    /**
+     * 10 段速度等級設定（每答對 3 題升級一次；Lv.10 後仍會持續微幅加速）
+     */
+    const ANSWERS_PER_LEVEL = 3;
+    const SPEED_LEVELS = [
+      { lv: 1,  name: "啟航",   speedMult: 1.00, scoreMult: 1.0 },
+      { lv: 2,  name: "巡航",   speedMult: 1.16, scoreMult: 1.1 },
+      { lv: 3,  name: "加速",   speedMult: 1.33, scoreMult: 1.2 },
+      { lv: 4,  name: "躍遷",   speedMult: 1.52, scoreMult: 1.3 },
+      { lv: 5,  name: "音速",   speedMult: 1.72, scoreMult: 1.5 },
+      { lv: 6,  name: "超音速", speedMult: 1.94, scoreMult: 1.7 },
+      { lv: 7,  name: "閃電",   speedMult: 2.18, scoreMult: 1.9 },
+      { lv: 8,  name: "光速",   speedMult: 2.44, scoreMult: 2.2 },
+      { lv: 9,  name: "曲速",   speedMult: 2.72, scoreMult: 2.5 },
+      { lv: 10, name: "超新星", speedMult: 3.05, scoreMult: 3.0 }
+    ];
+
+    // 易混淆符號對照表，產生高鑑別度的干擾選項
+    const CONFUSABLES = {
+      "H":  ["He", "Hg", "N", "C", "O"],
+      "He": ["H", "Hg", "Fe", "Al", "Cl"],
+      "C":  ["Ca", "Cu", "Cl", "S", "N"],
+      "N":  ["Na", "Sn", "Zn", "H", "O"],
+      "O":  ["C", "S", "Cl", "N", "H"],
+      "Na": ["K", "N", "Mg", "Ca", "Ag"],
+      "Mg": ["Hg", "Ag", "Na", "Al", "Zn"],
+      "Al": ["Ag", "Au", "Cl", "Ca", "Mg"],
+      "S":  ["Sn", "Cl", "C", "O", "Zn"],
+      "Cl": ["Ca", "Cu", "Al", "C", "S"],
+      "K":  ["Na", "Ca", "Cu", "Fe", "Pb"],
+      "Ca": ["Cu", "Cl", "C", "K", "Na"],
+      "Fe": ["He", "Pb", "Cu", "Zn", "Sn"],
+      "Cu": ["Ca", "Cl", "Au", "Fe", "C"],
+      "Zn": ["Sn", "Fe", "Pb", "Mg", "N"],
+      "Pb": ["Sn", "Fe", "Hg", "K", "Cu"],
+      "Ag": ["Au", "Al", "Hg", "Mg", "Na"],
+      "Sn": ["Zn", "Pb", "S", "N", "Fe"],
+      "Au": ["Ag", "Al", "Cu", "Hg", "Ca"],
+      "Hg": ["Mg", "Ag", "He", "H", "Pb"]
+    };
+
+    const STORAGE_KEYS = {
+      STUDENT: "ems_v2_student",
+      GAS_URL: "ems_v2_gas_url",
+      LOCAL_SCORES: "ems_v2_local_scores"
+    };
+
+    // ============================================================
+    // Web Audio API 合成音效引擎
+    // ============================================================
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+      playLaser() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      },
+      playExplosion() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.18;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      },
+      playLevelUp() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.075);
+          gain.gain.setValueAtTime(0.2, now + idx * 0.075);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.24);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.075);
+          osc.stop(now + idx * 0.075 + 0.25);
+        });
+      },
+      playWrong() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      },
+      playGameOver() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [392, 349.23, 311.13, 261.63];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.26);
+        });
+      }
+    };
+
+    // ============================================================
+    // 輔助函式：Toast、GAS URL 優先順序讀取、HTML 跳脫
+    // ============================================================
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900/95 border-cyan-400/70 text-cyan-100",
+        success: "bg-emerald-950/95 border-emerald-400/70 text-emerald-100",
+        error: "bg-red-950/95 border-red-400/70 text-red-100"
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-sm font-bold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-8px)";
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // 依序從網址參數 ?api=... -> localStorage -> DEFAULT_GAS_URL 讀取
+    function getGasUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const paramApi = params.get("api");
+      if (paramApi && paramApi.trim()) return paramApi.trim();
+
+      const saved = localStorage.getItem(STORAGE_KEYS.GAS_URL);
+      if (saved && saved.trim()) return saved.trim();
+
+      return DEFAULT_GAS_URL.trim();
+    }
+
+    function updateConnectionUI() {
+      const url = getGasUrl();
+      const dot = document.getElementById("conn-dot");
+      const text = document.getElementById("conn-text");
+      const teacherStatus = document.getElementById("teacher-conn-status");
+      if (url) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+        text.textContent = "已連線雲端排行榜";
+        teacherStatus.textContent = "已連線 Google 試算表";
+        teacherStatus.className = "font-bold text-emerald-400";
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        text.textContent = "本機排行榜模式";
+        teacherStatus.textContent = "本機排行榜模式（示範）";
+        teacherStatus.className = "font-bold text-amber-300";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function getLevelInfo(correctCount) {
+      const rawIdx = Math.floor(correctCount / ANSWERS_PER_LEVEL);
+      const clampedIdx = Math.min(rawIdx, SPEED_LEVELS.length - 1);
+      const base = SPEED_LEVELS[clampedIdx];
+      // Lv.10 之後每答對 3 題仍微幅加速 +0.08
+      const extraSteps = Math.max(0, rawIdx - (SPEED_LEVELS.length - 1));
+      const progress = clampedIdx >= SPEED_LEVELS.length - 1
+        ? 100
+        : Math.round(((correctCount % ANSWERS_PER_LEVEL) / ANSWERS_PER_LEVEL) * 100);
+
+      return {
+        lv: base.lv,
+        name: base.name,
+        label: `Lv.${base.lv} ${base.name}`,
+        speedMult: base.speedMult + extraSteps * 0.08,
+        scoreMult: base.scoreMult,
+        progress
+      };
+    }
+
+    // ============================================================
+    // 應用程式狀態管理
+    // ============================================================
+    const AppState = {
+      student: { className: "", studentNo: "" },
+      running: false,
+      paused: false,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      currentLevel: 1,
+      maxLevel: 1,
+      hearts: 3,
+      totalAttempts: 0,
+      correctCount: 0,
+      wrongMap: {},
+      spawnWeights: {},
+      meteors: [],
+      lasers: [],
+      particles: [],
+      floatingTexts: [],
+      stars: [],
+      lockedMeteorId: null,
+      nextMeteorId: 1,
+      spawnTimer: 0,
+      lastTime: 0,
+      reticleAngle: 0,
+      correctionTimeout: null,
+      speedUpTimeout: null
+    };
+
+    // ============================================================
+    // 全域背景星空
+    // ============================================================
+    const bgCanvas = document.getElementById("bg-canvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    let bgStars = [];
+
+    function resizeBgCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      bgCanvas.width = window.innerWidth * dpr;
+      bgCanvas.height = window.innerHeight * dpr;
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgStars = Array.from({ length: 85 }, () => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        r: Math.random() * 1.8 + 0.4,
+        speed: Math.random() * 18 + 6,
+        alpha: Math.random() * 0.7 + 0.3
+      }));
+    }
+
+    function animateBg() {
+      if (!AppState.running) {
+        bgCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        const grad = bgCtx.createLinearGradient(0, 0, 0, window.innerHeight);
+        grad.addColorStop(0, "#050816");
+        grad.addColorStop(0.6, "#0b1128");
+        grad.addColorStop(1, "#131738");
+        bgCtx.fillStyle = grad;
+        bgCtx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+        bgStars.forEach(s => {
+          s.y += s.speed * 0.016;
+          if (s.y > window.innerHeight) {
+            s.y = -4;
+            s.x = Math.random() * window.innerWidth;
+          }
+          bgCtx.fillStyle = `rgba(186, 230, 253, ${s.alpha})`;
+          bgCtx.beginPath();
+          bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          bgCtx.fill();
+        });
+      }
+      requestAnimationFrame(animateBg);
+    }
+
+    // ============================================================
+    // 遊戲畫布與核心邏輯
+    // ============================================================
+    const gameCanvas = document.getElementById("game-canvas");
+    const gCtx = gameCanvas.getContext("2d");
+    let canvasW = 0;
+    let canvasH = 0;
+
+    function resizeGameCanvas() {
+      const container = document.getElementById("canvas-container");
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvasW = rect.width;
+      canvasH = rect.height;
+      gameCanvas.width = canvasW * dpr;
+      gameCanvas.height = canvasH * dpr;
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (AppState.stars.length === 0) {
+        AppState.stars = Array.from({ length: 65 }, () => ({
+          x: Math.random() * canvasW,
+          y: Math.random() * canvasH,
+          r: Math.random() * 1.6 + 0.5,
+          speed: Math.random() * 35 + 15,
+          alpha: Math.random() * 0.65 + 0.25
+        }));
+      }
+    }
+
+    function pickWeightedElement() {
+      const activeIds = new Set(AppState.meteors.map(m => m.element.id));
+      const pool = ELEMENTS.filter(e => !activeIds.has(e.id));
+      const candidates = pool.length > 0 ? pool : ELEMENTS;
+
+      let totalWeight = 0;
+      const weights = candidates.map(e => {
+        const w = 1 + (AppState.spawnWeights[e.id] || 0) * 2.5;
+        totalWeight += w;
+        return w;
+      });
+
+      let r = Math.random() * totalWeight;
+      for (let i = 0; i < candidates.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return candidates[i];
+      }
+      return candidates[candidates.length - 1];
+    }
+
+    // 產生雙向混合流星
+    function spawnMeteor() {
+      const el = pickWeightedElement();
+      const questionType = Math.random() < 0.5 ? "cn2sym" : "sym2cn";
+      const lvInfo = getLevelInfo(AppState.correctCount);
+
+      const baseSpeed = Math.max(44, canvasH * 0.082);
+      const speed = baseSpeed * lvInfo.speedMult * (0.94 + Math.random() * 0.12);
+      const radius = Math.min(Math.max(canvasW * 0.065, 30), 42);
+      const margin = radius + 24;
+      const x = margin + Math.random() * Math.max(canvasW - margin * 2, 10);
+
+      const colors = ["#22d3ee", "#a78bfa", "#38bdf8", "#f472b6", "#34d399"];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+
+      AppState.meteors.push({
+        id: AppState.nextMeteorId++,
+        element: el,
+        questionType,
+        displayText: questionType === "cn2sym" ? el.cn : el.sym,
+        x,
+        y: -radius - 10,
+        vx: (Math.random() - 0.5) * 14,
+        vy: speed,
+        radius,
+        color,
+        trail: []
+      });
+
+      updateLockedTarget();
+    }
+
+    function updateLockedTarget() {
+      if (AppState.meteors.length === 0) {
+        AppState.lockedMeteorId = null;
+        return;
+      }
+      let lowest = AppState.meteors[0];
+      for (const m of AppState.meteors) {
+        if (m.y > lowest.y) lowest = m;
+      }
+      if (AppState.lockedMeteorId !== lowest.id) {
+        AppState.lockedMeteorId = lowest.id;
+        renderAnswerButtons(lowest);
+      }
+    }
+
+    function renderAnswerButtons(targetMeteor) {
+      const grid = document.getElementById("answer-grid");
+      grid.innerHTML = "";
+      if (!targetMeteor) return;
+
+      const correctEl = targetMeteor.element;
+      const distractors = [];
+      const usedIds = new Set([correctEl.id]);
+
+      const confSyms = CONFUSABLES[correctEl.sym] || [];
+      const shuffledConf = [...confSyms].sort(() => Math.random() - 0.5);
+      for (const sym of shuffledConf) {
+        if (distractors.length >= 3) break;
+        const found = ELEMENTS.find(e => e.sym === sym && !usedIds.has(e.id));
+        if (found) {
+          distractors.push(found);
+          usedIds.add(found.id);
+        }
+      }
+
+      const remaining = ELEMENTS.filter(e => !usedIds.has(e.id)).sort(() => Math.random() - 0.5);
+      while (distractors.length < 5 && remaining.length > 0) {
+        distractors.push(remaining.pop());
+      }
+
+      const options = [correctEl, ...distractors].sort(() => Math.random() - 0.5);
+
+      options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "answer-btn rounded-2xl py-3.5 sm:py-4 px-2 text-2xl sm:text-3xl font-black text-white flex items-center justify-center";
+        btn.textContent = targetMeteor.questionType === "cn2sym" ? opt.sym : opt.cn;
+        btn.dataset.elId = opt.id;
+        btn.addEventListener("click", () => handleAnswerTap(opt, btn));
+        grid.appendChild(btn);
+      });
+    }
+
+    function triggerSpeedUpBanner(lvInfo) {
+      const popup = document.getElementById("speedup-popup");
+      document.getElementById("speedup-title").textContent = `SPEED UP! Lv.${lvInfo.lv}`;
+      document.getElementById("speedup-sub").textContent = lvInfo.name;
+
+      popup.classList.remove("hidden", "speedup-anim");
+      void popup.offsetWidth;
+      popup.classList.add("speedup-anim");
+
+      if (AppState.speedUpTimeout) clearTimeout(AppState.speedUpTimeout);
+      AppState.speedUpTimeout = setTimeout(() => {
+        popup.classList.add("hidden");
+        popup.classList.remove("speedup-anim");
+      }, 1450);
+    }
+
+    function handleAnswerTap(selectedEl, btnEl) {
+      if (!AppState.running || AppState.paused) return;
+      SoundFX.init();
+
+      const targetIndex = AppState.meteors.findIndex(m => m.id === AppState.lockedMeteorId);
+      if (targetIndex === -1) return;
+
+      const target = AppState.meteors[targetIndex];
+      AppState.totalAttempts++;
+
+      if (selectedEl.id === target.element.id) {
+        btnEl.classList.add("correct-flash");
+        AppState.correctCount++;
+        AppState.combo++;
+        if (AppState.combo > AppState.maxCombo) AppState.maxCombo = AppState.combo;
+
+        // 檢查是否升級
+        const lvInfo = getLevelInfo(AppState.correctCount);
+        const leveledUp = lvInfo.lv > AppState.currentLevel;
+        if (leveledUp) {
+          AppState.currentLevel = lvInfo.lv;
+          if (lvInfo.lv > AppState.maxLevel) AppState.maxLevel = lvInfo.lv;
+          triggerSpeedUpBanner(lvInfo);
+          SoundFX.playLevelUp();
+        }
+
+        const isFever = AppState.combo >= 5;
+        const points = Math.round(100 * lvInfo.scoreMult * (isFever ? 2 : 1));
+        AppState.score += points;
+
+        if (AppState.spawnWeights[target.element.id] > 0) {
+          AppState.spawnWeights[target.element.id] = Math.max(0, AppState.spawnWeights[target.element.id] - 0.5);
+        }
+
+        const turretX = canvasW / 2;
+        const turretY = canvasH - 18;
+        AppState.lasers.push({
+          x1: turretX, y1: turretY,
+          x2: target.x, y2: target.y,
+          life: 1.0,
+          color: isFever ? "#fbbf24" : "#22d3ee"
+        });
+        createExplosion(target.x, target.y, isFever ? "#fbbf24" : target.color);
+        AppState.floatingTexts.push({
+          x: target.x,
+          y: target.y - 10,
+          text: `+${points}`,
+          subText: `${target.element.cn} ↔ ${target.element.sym}`,
+          color: isFever ? "#fde047" : "#67e8f9",
+          life: 1.0
+        });
+
+        SoundFX.playLaser();
+        SoundFX.playExplosion();
+
+        AppState.meteors.splice(targetIndex, 1);
+        AppState.lockedMeteorId = null;
+
+        if (AppState.meteors.length === 0) {
+          spawnMeteor();
+          AppState.spawnTimer = 0;
+        } else {
+          updateLockedTarget();
+        }
+
+        updateHUD();
+      } else {
+        btnEl.classList.add("wrong-flash");
+        setTimeout(() => btnEl.classList.remove("wrong-flash"), 280);
+        handleMistake(target.element, "答錯了！");
+      }
+    }
+
+    function handleMistake(element, reasonPrefix) {
+      SoundFX.playWrong();
+      AppState.combo = 0;
+      AppState.hearts--;
+
+      AppState.wrongMap[element.id] = (AppState.wrongMap[element.id] || 0) + 1;
+      AppState.spawnWeights[element.id] = (AppState.spawnWeights[element.id] || 0) + 1.5;
+
+      const gameScreen = document.getElementById("game-screen");
+      gameScreen.classList.remove("shake-screen");
+      void gameScreen.offsetWidth;
+      gameScreen.classList.add("shake-screen");
+
+      // 僅顯示「中文 ↔ 符號」
+      const banner = document.getElementById("correction-banner");
+      const textEl = document.getElementById("correction-text");
+      textEl.textContent = `⚠️ ${reasonPrefix} 正確配對：${element.cn} ↔ ${element.sym}`;
+      banner.classList.remove("hidden");
+
+      if (AppState.correctionTimeout) clearTimeout(AppState.correctionTimeout);
+      AppState.correctionTimeout = setTimeout(() => {
+        banner.classList.add("hidden");
+      }, 2200);
+
+      updateHUD();
+
+      if (AppState.hearts <= 0) {
+        endGame();
+      }
+    }
+
+    function createExplosion(x, y, color) {
+      for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 180 + 50;
+        AppState.particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: Math.random() * 4 + 2,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function updateHUD() {
+      const lvInfo = getLevelInfo(AppState.correctCount);
+      document.getElementById("hud-score").textContent = AppState.score;
+      document.getElementById("hud-level").textContent = lvInfo.label;
+      document.getElementById("hud-mult").textContent = `x${lvInfo.scoreMult.toFixed(1)}`;
+      document.getElementById("hud-level-bar").style.width = `${lvInfo.progress}%`;
+
+      const heartsEl = document.getElementById("hud-hearts");
+      let hStr = "";
+      for (let i = 0; i < 3; i++) {
+        hStr += i < AppState.hearts ? "<span>❤️</span>" : "<span class='opacity-25 grayscale'>🖤</span>";
+      }
+      heartsEl.innerHTML = hStr;
+
+      const comboWrap = document.getElementById("hud-combo-wrap");
+      const comboText = document.getElementById("hud-combo-text");
+      if (AppState.combo >= 2) {
+        comboWrap.classList.remove("hidden");
+        comboWrap.classList.add("flex");
+        if (AppState.combo >= 5) {
+          comboWrap.classList.add("fever-badge");
+          comboText.textContent = `🔥 狂熱 x2 (${AppState.combo})`;
+        } else {
+          comboWrap.classList.remove("fever-badge");
+          comboText.textContent = `連擊 x${AppState.combo}`;
+        }
+      } else {
+        comboWrap.classList.add("hidden");
+        comboWrap.classList.remove("flex", "fever-badge");
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!AppState.running) return;
+      if (!AppState.lastTime) AppState.lastTime = timestamp;
+      const dt = Math.min((timestamp - AppState.lastTime) / 1000, 0.05);
+      AppState.lastTime = timestamp;
+
+      if (!AppState.paused) {
+        updateGame(dt);
+        drawGame();
+      }
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updateGame(dt) {
+      AppState.reticleAngle += dt * 2.4;
+
+      const lvInfo = getLevelInfo(AppState.correctCount);
+      AppState.stars.forEach(s => {
+        s.y += s.speed * (0.8 + lvInfo.lv * 0.14) * dt;
+        if (s.y > canvasH) {
+          s.y = -4;
+          s.x = Math.random() * canvasW;
+        }
+      });
+
+      const maxSimultaneous = lvInfo.lv >= 4 ? 2 : 1;
+      const spawnInterval = Math.max(1.4, 3.4 - lvInfo.lv * 0.2);
+
+      AppState.spawnTimer += dt;
+      if (AppState.meteors.length === 0 || (AppState.meteors.length < maxSimultaneous && AppState.spawnTimer >= spawnInterval)) {
+        spawnMeteor();
+        AppState.spawnTimer = 0;
+      }
+
+      const shieldY = canvasH - 36;
+      for (let i = AppState.meteors.length - 1; i >= 0; i--) {
+        const m = AppState.meteors[i];
+        m.trail.push({ x: m.x, y: m.y });
+        if (m.trail.length > 10) m.trail.shift();
+
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+
+        if (m.x < m.radius + 10) { m.x = m.radius + 10; m.vx = Math.abs(m.vx); }
+        if (m.x > canvasW - m.radius - 10) { m.x = canvasW - m.radius - 10; m.vx = -Math.abs(m.vx); }
+
+        if (m.y + m.radius >= shieldY) {
+          createExplosion(m.x, shieldY, "#ef4444");
+          const missedEl = m.element;
+          AppState.meteors.splice(i, 1);
+          if (AppState.lockedMeteorId === m.id) AppState.lockedMeteorId = null;
+          AppState.totalAttempts++;
+          handleMistake(missedEl, "防禦盾受損！");
+          if (AppState.running) updateLockedTarget();
+        }
+      }
+
+      for (let i = AppState.lasers.length - 1; i >= 0; i--) {
+        AppState.lasers[i].life -= dt * 4.5;
+        if (AppState.lasers[i].life <= 0) AppState.lasers.splice(i, 1);
+      }
+
+      for (let i = AppState.particles.length - 1; i >= 0; i--) {
+        const p = AppState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 2.2;
+        if (p.life <= 0) AppState.particles.splice(i, 1);
+      }
+
+      for (let i = AppState.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = AppState.floatingTexts[i];
+        ft.y -= 48 * dt;
+        ft.life -= dt * 1.15;
+        if (ft.life <= 0) AppState.floatingTexts.splice(i, 1);
+      }
+    }
+
+    function drawGame() {
+      const bgGrad = gCtx.createLinearGradient(0, 0, 0, canvasH);
+      bgGrad.addColorStop(0, "#050816");
+      bgGrad.addColorStop(0.7, "#0c1430");
+      bgGrad.addColorStop(1, "#161b40");
+      gCtx.fillStyle = bgGrad;
+      gCtx.fillRect(0, 0, canvasW, canvasH);
+
+      AppState.stars.forEach(s => {
+        gCtx.fillStyle = `rgba(186, 230, 253, ${s.alpha})`;
+        gCtx.beginPath();
+        gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        gCtx.fill();
+      });
+
+      // 星球能量防禦盾
+      const shieldY = canvasH - 36;
+      const shieldGrad = gCtx.createLinearGradient(0, shieldY - 12, 0, shieldY + 18);
+      shieldGrad.addColorStop(0, "rgba(34, 211, 238, 0)");
+      shieldGrad.addColorStop(0.5, "rgba(34, 211, 238, 0.35)");
+      shieldGrad.addColorStop(1, "rgba(34, 211, 238, 0.05)");
+      gCtx.fillStyle = shieldGrad;
+      gCtx.fillRect(0, shieldY - 12, canvasW, 30);
+
+      gCtx.strokeStyle = AppState.hearts === 1 ? "#f87171" : "#22d3ee";
+      gCtx.lineWidth = 2.5;
+      gCtx.shadowColor = AppState.hearts === 1 ? "#ef4444" : "#22d3ee";
+      gCtx.shadowBlur = 12;
+      gCtx.beginPath();
+      gCtx.moveTo(0, shieldY);
+      gCtx.lineTo(canvasW, shieldY);
+      gCtx.stroke();
+      gCtx.shadowBlur = 0;
+
+      // 底部雷射砲台
+      const turretX = canvasW / 2;
+      const turretY = canvasH - 16;
+      gCtx.fillStyle = "#1e293b";
+      gCtx.strokeStyle = "#38bdf8";
+      gCtx.lineWidth = 2;
+      gCtx.beginPath();
+      gCtx.arc(turretX, turretY + 8, 22, Math.PI, 0);
+      gCtx.fill();
+      gCtx.stroke();
+
+      // 雷射光束
+      AppState.lasers.forEach(l => {
+        gCtx.save();
+        gCtx.globalAlpha = Math.max(0, l.life);
+        gCtx.strokeStyle = l.color;
+        gCtx.lineWidth = 6 * l.life;
+        gCtx.shadowColor = l.color;
+        gCtx.shadowBlur = 18;
+        gCtx.beginPath();
+        gCtx.moveTo(l.x1, l.y1);
+        gCtx.lineTo(l.x2, l.y2);
+        gCtx.stroke();
+        gCtx.strokeStyle = "#ffffff";
+        gCtx.lineWidth = 2 * l.life;
+        gCtx.stroke();
+        gCtx.restore();
+      });
+
+      // 流星
+      AppState.meteors.forEach(m => {
+        const isLocked = m.id === AppState.lockedMeteorId;
+
+        for (let i = 0; i < m.trail.length; i++) {
+          const t = m.trail[i];
+          const ratio = (i + 1) / m.trail.length;
+          gCtx.fillStyle = m.color;
+          gCtx.globalAlpha = ratio * 0.28;
+          gCtx.beginPath();
+          gCtx.arc(t.x, t.y, m.radius * ratio * 0.8, 0, Math.PI * 2);
+          gCtx.fill();
+        }
+        gCtx.globalAlpha = 1;
+
+        gCtx.save();
+        const mGrad = gCtx.createRadialGradient(m.x - m.radius * 0.3, m.y - m.radius * 0.3, 4, m.x, m.y, m.radius);
+        mGrad.addColorStop(0, "#1e293b");
+        mGrad.addColorStop(1, "#0f172a");
+        gCtx.fillStyle = mGrad;
+        gCtx.strokeStyle = isLocked ? "#fbbf24" : m.color;
+        gCtx.lineWidth = isLocked ? 3.5 : 2.5;
+        gCtx.shadowColor = isLocked ? "#fbbf24" : m.color;
+        gCtx.shadowBlur = isLocked ? 20 : 12;
+        gCtx.beginPath();
+        gCtx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.stroke();
+        gCtx.restore();
+
+        if (isLocked) {
+          gCtx.save();
+          gCtx.translate(m.x, m.y);
+          gCtx.rotate(AppState.reticleAngle);
+          gCtx.strokeStyle = "#fbbf24";
+          gCtx.lineWidth = 2.5;
+          const rOut = m.radius + 10;
+          for (let a = 0; a < 4; a++) {
+            gCtx.rotate(Math.PI / 2);
+            gCtx.beginPath();
+            gCtx.arc(0, 0, rOut, -0.35, 0.35);
+            gCtx.stroke();
+          }
+          gCtx.restore();
+        }
+
+        gCtx.fillStyle = "#ffffff";
+        gCtx.font = `900 ${Math.round(m.radius * 0.85)}px "PingFang TC", "Noto Sans TC", sans-serif`;
+        gCtx.textAlign = "center";
+        gCtx.textBaseline = "middle";
+        gCtx.fillText(m.displayText, m.x, m.y + 1);
+      });
+
+      // 爆炸粒子
+      AppState.particles.forEach(p => {
+        gCtx.save();
+        gCtx.globalAlpha = Math.max(0, p.life);
+        gCtx.fillStyle = p.color;
+        gCtx.beginPath();
+        gCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        gCtx.fill();
+        gCtx.restore();
+      });
+
+      // 漂浮分數
+      AppState.floatingTexts.forEach(ft => {
+        gCtx.save();
+        gCtx.globalAlpha = Math.max(0, ft.life);
+        gCtx.font = '900 22px "PingFang TC", sans-serif';
+        gCtx.fillStyle = ft.color;
+        gCtx.textAlign = "center";
+        gCtx.fillText(ft.text, ft.x, ft.y);
+        gCtx.font = '700 14px "PingFang TC", sans-serif';
+        gCtx.fillStyle = "#e2e8f0";
+        gCtx.fillText(ft.subText, ft.x, ft.y + 20);
+        gCtx.restore();
+      });
+    }
+
+    // ============================================================
+    // 開始與結束遊戲流程
+    // ============================================================
+    function startGame() {
+      const className = document.getElementById("input-class").value.trim();
+      const studentNo = document.getElementById("input-no").value.trim();
+
+      if (!className || !studentNo) {
+        showToast("請先輸入班別與學號！", "error");
+        return;
+      }
+
+      SoundFX.init();
+      AppState.student = { className, studentNo };
+      localStorage.setItem(STORAGE_KEYS.STUDENT, JSON.stringify(AppState.student));
+
+      AppState.running = true;
+      AppState.paused = false;
+      AppState.score = 0;
+      AppState.combo = 0;
+      AppState.maxCombo = 0;
+      AppState.currentLevel = 1;
+      AppState.maxLevel = 1;
+      AppState.hearts = 3;
+      AppState.totalAttempts = 0;
+      AppState.correctCount = 0;
+      AppState.wrongMap = {};
+      AppState.spawnWeights = {};
+      AppState.meteors = [];
+      AppState.lasers = [];
+      AppState.particles = [];
+      AppState.floatingTexts = [];
+      AppState.lockedMeteorId = null;
+      AppState.spawnTimer = 0;
+      AppState.lastTime = 0;
+
+      document.getElementById("correction-banner").classList.add("hidden");
+      document.getElementById("speedup-popup").classList.add("hidden");
+      document.getElementById("start-screen").classList.add("hidden");
+      document.getElementById("gameover-screen").classList.add("hidden");
+      document.getElementById("game-screen").classList.remove("hidden");
+
+      const hudPlayerEl = document.getElementById("hud-player-id");
+      if (hudPlayerEl) hudPlayerEl.textContent = `${className}-${studentNo}`;
+
+      resizeGameCanvas();
+      updateHUD();
+      spawnMeteor();
+      requestAnimationFrame(gameLoop);
+    }
+
+    async function endGame() {
+      AppState.running = false;
+      SoundFX.playGameOver();
+
+      document.getElementById("game-screen").classList.add("hidden");
+      document.getElementById("gameover-screen").classList.remove("hidden");
+
+      const accuracy = AppState.totalAttempts > 0
+        ? Math.round((AppState.correctCount / AppState.totalAttempts) * 100)
+        : 0;
+
+      const maxLvObj = SPEED_LEVELS[Math.min(AppState.maxLevel - 1, SPEED_LEVELS.length - 1)];
+      const maxLevelText = `Lv.${maxLvObj.lv} ${maxLvObj.name}`;
+
+      document.getElementById("go-student-info").textContent =
+        `挑戰者：${AppState.student.className}-${AppState.student.studentNo}`;
+      document.getElementById("go-score").textContent = AppState.score;
+      document.getElementById("go-max-combo").textContent = AppState.maxCombo;
+      document.getElementById("go-max-level").textContent = maxLevelText;
+      document.getElementById("go-accuracy").textContent = `${accuracy}%`;
+
+      renderReviewCards();
+
+      const wrongList = Object.keys(AppState.wrongMap).map(id => {
+        const el = ELEMENTS.find(e => e.id === Number(id));
+        return el ? `${el.cn}(${el.sym})` : "";
+      }).filter(Boolean);
+
+      const wrongCount = Math.max(0, AppState.totalAttempts - AppState.correctCount);
+      const playerId = `${AppState.student.className}-${AppState.student.studentNo}`;
+      const uploadPayload = {
+        className: AppState.student.className,
+        studentNo: AppState.student.studentNo,
+        playerId: playerId,
+        score: AppState.score,
+        correctCount: AppState.correctCount,
+        wrongCount: wrongCount,
+        totalCount: AppState.totalAttempts,
+        accuracy: accuracy,
+        maxCombo: AppState.maxCombo,
+        maxLevel: maxLevelText,
+        wrongElements: wrongList.join(", ") || "無",
+        timestamp: new Date().toLocaleString("zh-Hant-HK")
+      };
+
+      // 本機紀錄儲存
+      saveLocalRecord(uploadPayload);
+
+      const statusEl = document.getElementById("upload-status");
+      const gasUrl = getGasUrl();
+      if (gasUrl) {
+        statusEl.textContent = "⏳ 正在上傳成績至雲端試算表...";
+        statusEl.className = "text-xs text-cyan-300 mb-4";
+        try {
+          await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(uploadPayload)
+          });
+          statusEl.textContent = "☁️ 成績已同步至雲端試算表！";
+          statusEl.className = "text-xs text-emerald-400 font-semibold mb-4";
+        } catch (err) {
+          console.error("GAS Upload Error:", err);
+          statusEl.textContent = "⚠️ 雲端上傳失敗，已自動儲存於本機紀錄。";
+          statusEl.className = "text-xs text-amber-300 mb-4";
+        }
+      } else {
+        statusEl.textContent = "💾 已儲存至本機排行榜";
+        statusEl.className = "text-xs text-slate-400 mb-4";
+      }
+
+      loadLeaderboard("go-leaderboard-list", "go-lb-source");
+    }
+
+    // 錯題複習卡（嚴格僅顯示中文名稱與化學符號）
+    function renderReviewCards() {
+      const container = document.getElementById("review-cards");
+      const badge = document.getElementById("wrong-count-badge");
+      const wrongIds = Object.keys(AppState.wrongMap);
+
+      container.innerHTML = "";
+      if (wrongIds.length === 0) {
+        badge.textContent = "完美全對！";
+        container.innerHTML = `
+          <div class="col-span-full py-5 text-center text-emerald-300 font-bold bg-emerald-950/30 border border-emerald-500/30 rounded-2xl">
+            🎉 太強了！本局完全沒有答錯任何元素！
+          </div>`;
+        return;
+      }
+
+      badge.textContent = `共 ${wrongIds.length} 個元素`;
+      wrongIds.forEach(id => {
+        const el = ELEMENTS.find(e => e.id === Number(id));
+        if (!el) return;
+        const card = document.createElement("div");
+        card.className = "flex items-center justify-between p-3.5 rounded-2xl bg-slate-950/85 border border-amber-500/35";
+        card.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-xl font-black text-amber-300">
+              ${escapeHtml(el.sym)}
+            </div>
+            <div class="text-xl font-black text-white">${escapeHtml(el.cn)}</div>
+          </div>
+          <span class="text-xs px-2 py-1 rounded-lg bg-red-500/20 text-red-300 font-bold">錯 ${AppState.wrongMap[id]} 次</span>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // ============================================================
+    // 排行榜讀取、去重與 CSV 匯出
+    // ============================================================
+    function saveLocalRecord(record) {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_SCORES) || "[]");
+      list.push(record);
+      localStorage.setItem(STORAGE_KEYS.LOCAL_SCORES, JSON.stringify(list));
+    }
+
+    function deduplicateTop10(records) {
+      const bestByStudent = new Map();
+      records.forEach(r => {
+        const key = `${(r.className || "").trim()}-${(r.studentNo || "").trim()}`;
+        const score = Number(r.score) || 0;
+        const existing = bestByStudent.get(key);
+        if (!existing || score > Number(existing.score)) {
+          bestByStudent.set(key, { ...r, score });
+        }
+      });
+      return Array.from(bestByStudent.values())
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+    }
+
+    async function loadLeaderboard(listElementId, sourceElementId) {
+      const listEl = document.getElementById(listElementId);
+      const sourceEl = document.getElementById(sourceElementId);
+      listEl.innerHTML = `<div class="text-center py-6 text-slate-400 text-sm">⏳ 載入排行榜中...</div>`;
+
+      const gasUrl = getGasUrl();
+      let records = [];
+      let isCloud = false;
+
+      if (gasUrl) {
+        try {
+          const lbUrl = gasUrl + (gasUrl.includes("?") ? "&" : "?") + "action=leaderboard";
+          const res = await fetch(lbUrl);
+          const data = await res.json();
+          if (data && data.status === "ok" && Array.isArray(data.leaderboard)) {
+            records = data.leaderboard;
+            isCloud = true;
+          } else if (Array.isArray(data)) {
+            records = data;
+            isCloud = true;
+          }
+        } catch (err) {
+          console.warn("讀取雲端排行榜失敗，切換至本機排行榜：", err);
+        }
+      }
+
+      if (!isCloud) {
+        records = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_SCORES) || "[]");
+      }
+
+      sourceEl.textContent = isCloud ? "☁️ 雲端即時排行榜" : "📱 本機排行榜";
+
+      const top10 = deduplicateTop10(records);
+      if (top10.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-6 text-slate-400 text-sm">目前還沒有挑戰紀錄，快來搶下第一名！</div>`;
+        return;
+      }
+
+      listEl.innerHTML = top10.map((r, idx) => {
+        const medals = ["🥇", "🥈", "🥉"];
+        const rankBadge = idx < 3 ? `<span class="text-xl">${medals[idx]}</span>` : `<span class="w-6 text-center font-bold text-slate-400">${idx + 1}</span>`;
+        const studentLabel = `${escapeHtml(r.className)}-${escapeHtml(r.studentNo)}`;
+        const currentId = `${AppState.student.className}-${AppState.student.studentNo}`;
+        const isCurrentUser = AppState.student.className && studentLabel === currentId;
+        const highlight = isCurrentUser
+          ? "border-cyan-400 bg-cyan-500/20 shadow-[0_0_12px_rgba(34,211,238,0.25)]"
+          : (idx === 0 ? "border-amber-400/60 bg-amber-500/10" : "border-slate-700/80 bg-slate-950/70");
+        const lvBadge = r.maxLevel ? `<span class="text-xs px-2 py-0.5 rounded-lg bg-violet-500/20 text-violet-300 hidden sm:inline">${escapeHtml(r.maxLevel)}</span>` : "";
+        const youTag = isCurrentUser ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 font-black">你</span>` : "";
+        return `
+          <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${highlight}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${rankBadge}
+              <span class="font-black text-white text-base tracking-wide truncate">${studentLabel}</span>
+              ${youTag}
+              ${lvBadge}
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="text-xs text-slate-400 hidden sm:inline">連擊 ${escapeHtml(r.maxCombo ?? 0)}</span>
+              <span class="text-lg font-black text-cyan-300 font-mono">${Number(r.score)}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function testGasConnection() {
+      const url = document.getElementById("input-gas-url").value.trim();
+      if (!url) {
+        showToast("請先貼上 Google Apps Script 網址！", "error");
+        return;
+      }
+      showToast("⏳ 正在測試雲端連線...", "info");
+      try {
+        const pingUrl = url + (url.includes("?") ? "&" : "?") + "action=ping";
+        const res = await fetch(pingUrl);
+        const data = await res.json();
+        if (data && data.status === "ok") {
+          showToast(`✅ ${data.message || "連線成功！雲端排行榜運作正常"}`, "success");
+        } else {
+          showToast("⚠️ 網址可連線，但回傳格式不符預期", "error");
+        }
+      } catch (err) {
+        showToast("❌ 連線失敗，請確認網址與部署權限設為「所有人」", "error");
+      }
+    }
+
+    function exportLocalCSV() {
+      const records = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_SCORES) || "[]");
+      if (records.length === 0) {
+        showToast("目前沒有本機紀錄可供匯出", "info");
+        return;
+      }
+      const headers = ["時間", "班別", "學號", "總分", "最高連擊", "最高等級", "準確率(%)", "答錯元素"];
+      const rows = records.map(r => [
+        r.timestamp || "", r.className || "", r.studentNo || "",
+        r.score ?? 0, r.maxCombo ?? 0, r.maxLevel || "", r.accuracy ?? 0, r.wrongElements || ""
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `元素流星雨_成績單_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("已匯出 CSV 成績單！", "success");
+    }
+
+    // ============================================================
+    // 事件監聽與初始化
+    // ============================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      resizeBgCanvas();
+      requestAnimationFrame(animateBg);
+
+      // 動態產生 01 至 40 學號選項
+      const noSelect = document.getElementById("input-no");
+      for (let i = 1; i <= 40; i++) {
+        const val = String(i).padStart(2, "0");
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = val;
+        noSelect.appendChild(opt);
+      }
+
+      try {
+        const savedStudent = JSON.parse(localStorage.getItem(STORAGE_KEYS.STUDENT) || "{}");
+        if (savedStudent.className) document.getElementById("input-class").value = savedStudent.className;
+        if (savedStudent.studentNo) document.getElementById("input-no").value = savedStudent.studentNo;
+      } catch (e) {}
+
+      updateConnectionUI();
+
+      document.getElementById("btn-start-game").addEventListener("click", startGame);
+      document.getElementById("btn-open-leaderboard").addEventListener("click", () => {
+        document.getElementById("leaderboard-modal").classList.remove("hidden");
+        loadLeaderboard("modal-leaderboard-list", "modal-lb-source");
+      });
+      document.getElementById("btn-close-lb").addEventListener("click", () => {
+        document.getElementById("leaderboard-modal").classList.add("hidden");
+      });
+
+      // 音效開關同步（主頁與遊戲中）
+      function toggleSound() {
+        SoundFX.muted = !SoundFX.muted;
+        const icon = SoundFX.muted ? "🔇" : "🔊";
+        document.getElementById("btn-sound-toggle").textContent = icon;
+        document.getElementById("btn-start-sound").textContent = icon;
+      }
+      document.getElementById("btn-start-sound").addEventListener("click", toggleSound);
+      document.getElementById("btn-sound-toggle").addEventListener("click", toggleSound);
+
+      // ============================================================
+      // 老師專區密碼鎖邏輯 (密碼：8888，關閉自動重新上鎖)
+      // ============================================================
+      let enteredPin = "";
+      let clearConfirmPending = false;
+      let clearConfirmTimer = null;
+
+      function updatePinDots() {
+        const dots = document.querySelectorAll("#pin-dots span");
+        dots.forEach((dot, idx) => {
+          if (idx < enteredPin.length) {
+            dot.classList.add("bg-cyan-400", "border-cyan-300", "scale-110");
+            dot.classList.remove("bg-slate-950", "border-cyan-400/60");
+          } else {
+            dot.classList.remove("bg-cyan-400", "border-cyan-300", "scale-110");
+            dot.classList.add("bg-slate-950", "border-cyan-400/60");
+          }
+        });
+      }
+
+      function openPinModal() {
+        enteredPin = "";
+        updatePinDots();
+        document.getElementById("pin-error-msg").textContent = "";
+        document.getElementById("teacher-pin-modal").classList.remove("hidden");
+      }
+
+      function closePinModal() {
+        enteredPin = "";
+        updatePinDots();
+        document.getElementById("teacher-pin-modal").classList.add("hidden");
+      }
+
+      function openTeacherModal() {
+        clearConfirmPending = false;
+        document.getElementById("btn-clear-local").textContent = "🗑️ 清除本機暫存紀錄";
+        document.getElementById("input-gas-url").value = getGasUrl();
+        updateConnectionUI();
+        document.getElementById("teacher-modal").classList.remove("hidden");
+      }
+
+      document.getElementById("btn-teacher-settings").addEventListener("click", openPinModal);
+      document.getElementById("btn-close-pin").addEventListener("click", closePinModal);
+
+      document.getElementById("pin-keypad").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-pin]");
+        if (!btn) return;
+        SoundFX.init();
+        const key = btn.dataset.pin;
+        const errEl = document.getElementById("pin-error-msg");
+        errEl.textContent = "";
+
+        if (key === "clear") {
+          enteredPin = "";
+        } else if (key === "back") {
+          enteredPin = enteredPin.slice(0, -1);
+        } else if (enteredPin.length < 4) {
+          enteredPin += key;
+        }
+        updatePinDots();
+
+        if (enteredPin.length === 4) {
+          if (enteredPin === TEACHER_PIN) {
+            closePinModal();
+            openTeacherModal();
+          } else {
+            SoundFX.playWrong();
+            errEl.textContent = "密碼錯誤，請重試";
+            const card = document.getElementById("teacher-pin-card");
+            card.classList.remove("shake-screen");
+            void card.offsetWidth;
+            card.classList.add("shake-screen");
+            setTimeout(() => {
+              enteredPin = "";
+              updatePinDots();
+            }, 350);
+          }
+        }
+      });
+
+      // 老師專區操作按鈕（關閉即自動重新上鎖）
+      document.getElementById("btn-close-teacher").addEventListener("click", () => {
+        document.getElementById("teacher-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-save-gas").addEventListener("click", () => {
+        const val = document.getElementById("input-gas-url").value.trim();
+        localStorage.setItem(STORAGE_KEYS.GAS_URL, val);
+        updateConnectionUI();
+        showToast(val ? "已儲存 Google Apps Script 網址！" : "已切換回本機排行榜模式", "success");
+      });
+      document.getElementById("btn-test-gas").addEventListener("click", testGasConnection);
+      document.getElementById("btn-reset-gas").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+        document.getElementById("input-gas-url").value = DEFAULT_GAS_URL;
+        updateConnectionUI();
+        showToast("已恢復預設雲端網址！", "success");
+      });
+      document.getElementById("btn-refresh-lb").addEventListener("click", () => {
+        document.getElementById("teacher-modal").classList.add("hidden");
+        document.getElementById("leaderboard-modal").classList.remove("hidden");
+        loadLeaderboard("modal-leaderboard-list", "modal-lb-source");
+      });
+      document.getElementById("btn-export-csv").addEventListener("click", exportLocalCSV);
+      document.getElementById("btn-clear-local").addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        if (!clearConfirmPending) {
+          clearConfirmPending = true;
+          btn.textContent = "⚠️ 再次點擊確認清除本機紀錄";
+          if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+          clearConfirmTimer = setTimeout(() => {
+            clearConfirmPending = false;
+            btn.textContent = "🗑️ 清除本機暫存紀錄";
+          }, 3500);
+        } else {
+          clearConfirmPending = false;
+          if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+          localStorage.removeItem(STORAGE_KEYS.LOCAL_SCORES);
+          btn.textContent = "🗑️ 清除本機暫存紀錄";
+          showToast("已清除本機暫存紀錄", "info");
+        }
+      });
+
+      // 遊戲中控制
+      document.getElementById("btn-pause").addEventListener("click", () => {
+        if (!AppState.running) return;
+        AppState.paused = true;
+        document.getElementById("pause-modal").classList.remove("hidden");
+      });
+      document.getElementById("btn-resume").addEventListener("click", () => {
+        AppState.paused = false;
+        AppState.lastTime = performance.now();
+        document.getElementById("pause-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-quit-game").addEventListener("click", () => {
+        AppState.running = false;
+        AppState.paused = false;
+        document.getElementById("pause-modal").classList.add("hidden");
+        document.getElementById("game-screen").classList.add("hidden");
+        document.getElementById("start-screen").classList.remove("hidden");
+      });
+
+      // 結束畫面按鈕
+      document.getElementById("btn-play-again").addEventListener("click", startGame);
+      document.getElementById("btn-back-home").addEventListener("click", () => {
+        document.getElementById("gameover-screen").classList.add("hidden");
+        document.getElementById("start-screen").classList.remove("hidden");
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      resizeBgCanvas();
+      if (AppState.running) resizeGameCanvas();
+    });
+  </script>
+</body>
+</html>
